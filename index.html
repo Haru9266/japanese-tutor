@@ -1,0 +1,521 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hana-sensei | AI Japanese Tutor</title>
+  <style>
+    :root {
+      --bg-main: #0f0c29;
+      --bg-header: #1a1a2e;
+      --bg-header-alt: #16213e;
+      --bg-chat-bot: #1e293b;
+      --text-main: #fff;
+      --text-muted: #94a3b8;
+      --text-light: #f1f5f9;
+      --color-n5: #6C63FF;
+      --color-n4: #F59E0B;
+      --color-n3: #10B981;
+      --color-n2: #EF4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: var(--bg-main);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 99px; }
+
+    /* Header */
+    header {
+      background: linear-gradient(135deg, var(--bg-header), var(--bg-header-alt));
+      padding: 12px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .header-emoji { font-size: 26px; }
+    .header-title { font-weight: 800; font-size: 17px; background: linear-gradient(90deg, #a78bfa, #f472b6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .header-subtitle { font-size: 10px; color: var(--text-muted); }
+    
+    .header-tabs { display: flex; gap: 6px; }
+    .tab-btn {
+      padding: 6px 14px; border-radius: 20px; border: none; cursor: pointer; font-weight: 600; font-size: 12px;
+      background: rgba(255, 255, 255, 0.08); color: var(--text-muted); transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #6C63FF, #a78bfa); color: #fff;
+    }
+
+    /* Main Content Areas */
+    #view-study { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    #view-progress { flex: 1; padding: 20px; overflow-y: auto; display: none; }
+
+    /* Progress View */
+    .progress-title { text-align: center; margin-bottom: 16px; font-size: 18px; font-weight: 700; }
+    .progress-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .progress-card { background: rgba(255, 255, 255, 0.05); border-radius: 14px; padding: 16px; }
+    .progress-header { display: flex; justify-content: space-between; margin-bottom: 4px; }
+    .progress-level { font-weight: 800; font-size: 18px; }
+    .progress-lesson { font-size: 11px; color: var(--text-muted); }
+    .progress-bar-bg { background: rgba(255, 255, 255, 0.08); border-radius: 99px; height: 8px; overflow: hidden; margin: 8px 0; }
+    .progress-bar-fill { height: 100%; border-radius: 99px; transition: width 0.5s; }
+    .progress-footer { display: flex; justify-content: space-between; font-size: 11px; }
+    .progress-total-card { margin-top: 14px; background: rgba(255, 255, 255, 0.05); border-radius: 14px; padding: 16px; text-align: center; }
+
+    /* Level Selector */
+    .level-selector { padding: 8px 14px; display: flex; gap: 7px; overflow-x: auto; background: rgba(255, 255, 255, 0.02); flex-shrink: 0; }
+    .level-btn {
+      padding: 6px 14px; border-radius: 20px; cursor: pointer; font-weight: 700; font-size: 13px; white-space: nowrap;
+      border: 2px solid rgba(255, 255, 255, 0.12); background: transparent; color: var(--text-muted); transition: all 0.2s;
+    }
+    .level-btn span { font-weight: 400; font-size: 10px; opacity: 0.7; }
+
+    /* Chat Area */
+    #chat-container { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+    
+    .msg-wrapper { display: flex; }
+    .msg-wrapper.bot { justify-content: flex-start; }
+    .msg-wrapper.user { justify-content: flex-end; }
+    
+    .bot-avatar {
+      width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #6C63FF, #f472b6); font-size: 13px; margin-right: 7px; flex-shrink: 0; align-self: flex-end;
+    }
+    
+    .msg-bubble {
+      max-width: 76%; padding: 10px 14px; font-size: 13.5px; color: var(--text-light); line-height: 1.75;
+    }
+    .msg-wrapper.user .msg-bubble {
+      border-radius: 16px 16px 4px 16px; background: linear-gradient(135deg, #6C63FF, #a78bfa);
+    }
+    .msg-wrapper.bot .msg-bubble {
+      border-radius: 16px 16px 16px 4px; background: var(--bg-chat-bot); border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .msg-bubble p { margin: 2px 0; }
+    .msg-bubble strong { color: #e2e8f0; }
+
+    /* Loading Indicator */
+    .loading-wrapper { display: flex; align-items: flex-end; gap: 7px; }
+    .loading-bubble { background: var(--bg-chat-bot); border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 16px 16px 16px 4px; padding: 10px 14px; display: flex; gap: 5px; align-items: center; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #6C63FF; animation: bounce 1s infinite; }
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+    .loading-text { font-size: 11px; color: #64748b; margin-left: 4px; }
+
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); }
+      40% { transform: translateY(-7px); }
+    }
+
+    /* Input Area */
+    .input-area { padding: 8px 12px; background: var(--bg-main); border-top: 1px solid rgba(255, 255, 255, 0.06); flex-shrink: 0; }
+    .action-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; justify-content: center; }
+    .action-btn {
+      padding: 8px 13px; border-radius: 10px; border: none; cursor: pointer; color: #fff; font-weight: 700; font-size: 12px; transition: opacity 0.2s;
+    }
+    .action-btn:disabled { cursor: not-allowed; opacity: 0.5; background: rgba(255,255,255,0.08) !important; }
+
+    .input-row { display: flex; gap: 7px; }
+    #chat-input {
+      flex: 1; padding: 9px 13px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.12);
+      background: var(--bg-chat-bot); color: var(--text-light); font-size: 13px; outline: none; transition: border-color 0.2s;
+    }
+    #chat-input:focus { border-color: rgba(255, 255, 255, 0.3); }
+    #send-btn {
+      padding: 9px 16px; border-radius: 10px; border: none; background: linear-gradient(135deg, #6C63FF, #a78bfa);
+      color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; transition: opacity 0.2s;
+    }
+    #send-btn:disabled { cursor: not-allowed; opacity: 0.4; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-left">
+      <span class="header-emoji">🎌</span>
+      <div>
+        <div class="header-title">Hana-sensei</div>
+        <div class="header-subtitle">AI Japanese Tutor · JLPT N5 → N2</div>
+      </div>
+    </div>
+    <div class="header-tabs">
+      <button class="tab-btn active" id="tab-study">📚 Study</button>
+      <button class="tab-btn" id="tab-progress">📊 Progress</button>
+    </div>
+  </header>
+
+  <main id="view-progress">
+    <h2 class="progress-title">📊 Your Learning Progress</h2>
+    <div class="progress-grid" id="progress-grid"></div>
+    <div class="progress-total-card" id="progress-total"></div>
+  </main>
+
+  <main id="view-study">
+    <div class="level-selector" id="level-tabs"></div>
+    
+    <div id="chat-container"></div>
+    
+    <div class="input-area">
+      <div class="action-buttons" id="action-buttons"></div>
+      <div class="input-row">
+        <input type="text" id="chat-input" placeholder="Type your answer or ask a question... (Enter)" autocomplete="off">
+        <button id="send-btn">➤</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // ── DATA BANK ────────────────────────────────────────────────────────
+    const LESSONS = {
+      N5: [
+        { title:"Hiragana — 5 Vowels", content:`🌸 **Lesson 1 — Hiragana Vowels**\n\nHiragana is the foundation of Japanese!\n\nThe 5 vowels you MUST know:\n• あ (a) — like "ah"\n• い (i) — like "ee"\n• う (u) — like "oo"\n• え (e) — like "eh"\n• お (o) — like "oh"\n\nWords using vowels:\n• いえ (ie) = House 🏠\n• あお (ao) = Blue 💙\n• うえ (ue) = Above ⬆️\n\n📝 **Your turn!** What does いぬ (inu) mean? (Hint: it's a cute animal!)` },
+        { title:"Hiragana — Ka Row", content:`🌸 **Lesson 2 — か行 (Ka Row)**\n\nNext 5 hiragana characters:\n• か (ka)  き (ki)  く (ku)  け (ke)  こ (ko)\n\nVocabulary:\n• かさ (kasa) = Umbrella ☂️\n• きく (kiku) = to listen 👂\n• こども (kodomo) = Child 👶\n• かいもの (kaimono) = Shopping 🛍️\n\nTip: Practice writing each character 5 times!\n\n📝 **Your turn!** How do you write "school" in hiragana?\n(Hint: がっこう — gakkou)` },
+        { title:"Numbers 1–10", content:`🌸 **Lesson 3 — Numbers 1 to 10**\n\n• 1 = いち (ichi)\n• 2 = に (ni)\n• 3 = さん (san)\n• 4 = よん/し (yon/shi)\n• 5 = ご (go)\n• 6 = ろく (roku)\n• 7 = なな/しち (nana/shichi)\n• 8 = はち (hachi)\n• 9 = きゅう (kyuu)\n• 10 = じゅう (juu)\n\nExample: 3 cats = さん + ねこ = さんびき\n\n📝 **Your turn!** How do you say "5 books"?\n(本 = ほん hon = book)` },
+        { title:"Basic Greetings", content:`🌸 **Lesson 4 — Greetings (あいさつ)**\n\n• おはようございます (Ohayou gozaimasu) = Good morning ☀️\n• こんにちは (Konnichiwa) = Hello / Good afternoon\n• こんばんは (Konbanwa) = Good evening 🌙\n• おやすみなさい (Oyasumi nasai) = Good night\n• ありがとうございます (Arigatou gozaimasu) = Thank you\n• すみません (Sumimasen) = Excuse me / Sorry\n• はじめまして (Hajimemashite) = Nice to meet you 🤝\n\n📝 **Your turn!** How would you greet someone at 8 PM?` },
+        { title:"Particle は (wa)", content:`🌸 **Lesson 5 — Topic Particle は (wa)**\n\nは marks the TOPIC of a sentence.\n\nPattern: [Topic] は [Description] です\n\nExamples:\n• わたし**は**がくせいです。= I am a student.\n  (Watashi wa gakusei desu.)\n• これ**は**ほんです。= This is a book.\n  (Kore wa hon desu.)\n• かれ**は**せんせいです。= He is a teacher.\n  (Kare wa sensei desu.)\n\nVocabulary:\n• わたし (watashi) = I/Me\n• がくせい (gakusei) = Student\n• せんせい (sensei) = Teacher\n\n📝 **Your turn!** Make a sentence: "I am [your job/role]" using は and です!` },
+        { title:"Object Particle を (wo)", content:`🌸 **Lesson 6 — Object Particle を (wo)**\n\nを marks the OBJECT (thing receiving the action).\n\nPattern: [Subject]は [Object]を [Verb]ます\n\nExamples:\n• わたしは　ごはん**を**　たべます。\n  (Watashi wa gohan wo tabemasu.) = I eat rice.\n• かれは　みず**を**　のみます。\n  (Kare wa mizu wo nomimasu.) = He drinks water.\n• わたしは　ほん**を**　よみます。\n  (Watashi wa hon wo yomimasu.) = I read a book.\n\nKey verbs:\n• たべます (tabemasu) = eat\n• のみます (nomimasu) = drink\n• よみます (yomimasu) = read\n\n📝 **Your turn!** Say "I watch TV" — テレビ (terebi) = TV, みます (mimasu) = watch` },
+        { title:"Basic Adjectives", content:`🌸 **Lesson 7 — い-Adjectives**\n\nい-adjectives end in い and describe nouns!\n\nCommon adjectives:\n• おおきい (ookii) = big 🔴\n• ちいさい (chiisai) = small 🔵\n• たかい (takai) = expensive / tall\n• やすい (yasui) = cheap\n• あたらしい (atarashii) = new ✨\n• ふるい (furui) = old\n• おいしい (oishii) = delicious 😋\n\nUsage:\n• これは**おおきい**いえです。= This is a big house.\n• あのカフェは**おいしい**です。= That cafe is delicious.\n\n📝 **Your turn!** Describe something using an adjective + です!` },
+        { title:"Location Particle に/で", content:`🌸 **Lesson 8 — Location Particles に & で**\n\nに = location of existence (where something IS)\nで = location of action (where something HAPPENS)\n\nExamples with に:\n• がっこう**に**います。= (I) am at school.\n• へや**に**あります。= (It) is in the room.\n\nExamples with で:\n• カフェ**で**べんきょうします。= I study at a cafe.\n• こうえん**で**あそびます。= I play at the park.\n\nKey vocab:\n• います (imasu) = exist (living things)\n• あります (arimasu) = exist (objects)\n\n📝 **Your turn!** Where do you eat lunch? Use で!` },
+        { title:"Telling Time", content:`🌸 **Lesson 9 — Telling Time (じかん)**\n\nPattern: [Number] じ (ji) = o'clock\n\n• 1じ (ichi-ji) = 1 o'clock\n• 3じ (san-ji) = 3 o'clock\n• 9じ (ku-ji) = 9 o'clock\n• 12じ (juu-ni-ji) = 12 o'clock\n\nMinutes: [Number] ふん/ぷん\n• 30ぷん (san-juppun) = 30 minutes\n• 15ふん (juu-go-fun) = 15 minutes\n\nFull time:\n• 3じ30ぷんです = It is 3:30.\n• なんじですか？(Nanji desu ka?) = What time is it?\n\n📝 **Your turn!** How do you say "It is 7 o'clock"?` },
+        { title:"N5 Final Review & Mini Test", content:`🌸 **Lesson 10 — N5 Mini Test!** 🎉\n\n**Q1.** は (wa) in a sentence marks the:\nA) Object   B) Topic ✓   C) Location\n\n**Q2.** "Thank you" in Japanese is:\nA) すみません   B) こんにちは   C) ありがとう ✓\n\n**Q3.** Fill blank: わたし___ がくせいです\nA) を   B) は ✓   C) で\n\n**Q4.** "I eat rice" in Japanese:\nA) ごはんをたべます ✓\nB) ごはんがみます\nC) ごはんでいます\n\n**Q5.** 7 o'clock = ___じ\nA) はちじ   B) しちじ ✓   C) ろくじ\n\n🏆 Type your answers (e.g., 1B 2C 3B...) and I'll check!\nCongratulations on completing N5! → Ready for N4? 🎌` },
+      ],
+      N4: [
+        { title:"て-form of Verbs", content:`✨ **N4 Lesson 1 — て-form (Te-form)**\n\nて-form connects actions and makes requests!\n\nRules by verb group:\n**Group 1 (u-verbs):**\n• く → いて: かく → かいて (write)\n• す → して: はなす → はなして (speak)\n• む/ぶ/ぬ → んで: のむ → のんで (drink)\n• る/つ/う → って: かえる → かえって (return)\n\n**Group 2 (ru-verbs):**\n• る → て: たべる → たべて (eat)\n• みる → みて (see)\n\nUsage:\n• たべ**て**ください。= Please eat.\n• かい**て**みます。= I'll try writing.\n\n📝 **Your turn!** What is the て-form of のむ (to drink)?` },
+        { title:"ている — Ongoing Actions", content:`✨ **N4 Lesson 2 — ている (te iru)**\n\nて-form + いる = ongoing action or current state\n\nExamples:\n• 食べ**ている** (tabete iru) = is eating 🍚\n• 勉強し**ている** (benkyou shite iru) = is studying 📚\n• 雨が降っ**ている** (ame ga futte iru) = it is raining 🌧️\n• 住ん**でいる** (sunde iru) = is living (in a place)\n\nCasual speech: ている → てる\n• 食べてる (tabeteru) = eating (casual)\n\nNegative: ていない\n• 食べていない = not eating\n\n📝 **Your turn!** How do you say "I am studying Japanese"?\n(日本語 = nihongo, 勉強する = benkyou suru)` },
+        { title:"てください — Requests", content:`✨ **N4 Lesson 3 — てください (Please do)**\n\nて-form + ください = polite request\n\nExamples:\n• 座っ**てください**。= Please sit down.\n  (Suwatte kudasai.)\n• ここに書い**てください**。= Please write here.\n  (Koko ni kaite kudasai.)\n• ゆっくり話し**てください**。= Please speak slowly.\n  (Yukkuri hanashite kudasai.)\n• 待っ**てください**。= Please wait.\n  (Matte kudasai.)\n\nNegative request: ないでください\n• 走らないでください。= Please don't run.\n\n📝 **Your turn!** How do you say "Please eat this"?\n(これ = this, 食べる = taberu)` },
+        { title:"たい — Want to do", content:`✨ **N4 Lesson 4 — たい (Want to)**\n\nVerb stem + たい = want to do something\n\nPattern: [Verb stem] + たいです\n\nExamples:\n• 食べ**たい**です。= I want to eat.\n  (Tabe-tai desu.)\n• 日本に行き**たい**です。= I want to go to Japan.\n  (Nihon ni iki-tai desu.)\n• 日本語を話し**たい**です。= I want to speak Japanese.\n  (Nihongo wo hanashi-tai desu.)\n\nPast tense: たかったです\n• 食べたかったです。= I wanted to eat.\n\nNegative: たくないです\n• 行きたくないです。= I don't want to go.\n\n📝 **Your turn!** What do you want to do in Japan? Use たいです!` },
+        { title:"Comparison — より & ほうが", content:`✨ **N4 Lesson 5 — Comparisons**\n\nPattern: A は B **より** [adjective] です\n= A is more [adj] than B\n\nExamples:\n• 東京は大阪**より**大きいです。\n  = Tokyo is bigger than Osaka.\n• 電車はバス**より**はやいです。\n  = Train is faster than bus.\n\nPattern: A と B では、A の**ほうが** [adj] です\n= Between A and B, A is more [adj]\n\n• 犬と猫では、犬の**ほうが**好きです。\n  = Between dogs and cats, I like dogs more.\n\n📝 **Your turn!** Compare two things using より!\n(e.g., coffee vs tea, summer vs winter)` },
+        { title:"N4 Mid Review", content:`✨ **N4 Mid-Review — Lessons 1–5**\n\n**Quick Quiz!**\n\nQ1. て-form of 書く (kaku = to write)?\nA) かくて   B) かいて ✓   C) かって\n\nQ2. ている expresses:\nA) Past action   B) Future plan   C) Ongoing action ✓\n\nQ3. "Please eat" in Japanese:\nA) 食べたい   B) 食べてください ✓   C) 食べている\n\nQ4. "I want to go to Japan" =\nA) 日本に行きたいです ✓\nB) 日本に行っています\nC) 日本に行きます\n\nQ5. A は B より ___ = A is more ___ than B\nA) から   B) まで   C) より ✓ (it goes in the middle!)\n\n📝 Type your answers! Then click Next Lesson to continue 🚀` },
+      ],
+      N3: [
+        { title:"Relative Clauses", content:`🔥 **N3 Lesson 1 — Relative Clauses**\n\nIn Japanese, modifiers come BEFORE the noun!\n\nPattern: [plain verb/adjective] + noun\n\nExamples:\n• 私が**買った**本 = The book that I bought\n  (Watashi ga katta hon)\n• 彼が**作った**料理 = The dish he made\n  (Kare ga tsukutta ryouri)\n• 毎日**使う**カバン = The bag I use every day\n  (Mainichi tsukau kaban)\n• 駅の近くに**ある**カフェ = A cafe near the station\n  (Eki no chikaku ni aru kafe)\n\nTip: Think of it as stacking descriptions in front of the noun!\n\n📝 **Your turn!** How do you say "the movie I watched yesterday"?\n(映画=eiga, 見た=mita, 昨日=kinou)` },
+        { title:"Passive Voice", content:`🔥 **N3 Lesson 2 — Passive Voice (受け身)**\n\nPassive = the subject receives an action.\n\nFormation:\n• Group 1: u → areru (書く → 書かれる)\n• Group 2: ru → rareru (食べる → 食べられる)\n• する → される, くる → こられる\n\nExamples:\n• 私は先生に**ほめられた**。\n  = I was praised by the teacher.\n• 財布が**盗まれた**。\n  = My wallet was stolen.\n• この本は多くの人に**読まれている**。\n  = This book is read by many people.\n\n📝 **Your turn!** Change to passive: 先生が私をしかる\n(Teacher scolds me → I am scolded by teacher)` },
+        { title:"のに — Even though", content:`🔥 **N3 Lesson 3 — のに (Even though)**\n\nのに expresses contrast or frustration.\n\nPattern: [plain form] + のに + [unexpected result]\n\nExamples:\n• 勉強した**のに**、試験に落ちた。\n  = Even though I studied, I failed the exam. 😢\n• 高い**のに**、おいしくない。\n  = Even though it's expensive, it's not tasty.\n• 약束したのに、来なかった。\n  = Even though we had a promise, he didn't come.\n\nのに vs けど:\n• のに = surprise/frustration (stronger feeling)\n• けど = neutral contrast ("but")\n\n📝 **Your turn!** Make a sentence using のに expressing something surprising or frustrating!` },
+      ],
+      N2: [
+        { title:"Keigo — Honorific Japanese", content:`⭐ **N2 Lesson 1 — Keigo (敬語)**\n\nKeigo has 3 types:\n• 丁寧語 (teineigo) — polite: です/ます\n• 尊敬語 (sonkeigo) — respectful (elevates others)\n• 謙譲語 (kenjougo) — humble (lowers yourself)\n\nKey verb pairs:\n| Plain | Respectful | Humble |\n|-------|-----------|--------|\n| 言う | おっしゃる | 申す |\n| 食べる | 召し上がる | いただく |\n| する | なさる | いたす |\n| いる | いらっしゃる | おる |\n| 来る | いらっしゃる | まいる |\n\nExample:\n• 社長は明日**いらっしゃいます**。(respectful)\n  = The president will be here tomorrow.\n• 私が**いたします**。(humble)\n  = I will do it.\n\n📝 **Your turn!** How would you humbly say "I eat" at a business dinner?` },
+        { title:"Nominalization — こと & の", content:`⭐ **N2 Lesson 2 — Nominalization**\n\nTurning verbs into nouns using こと and の!\n\n**こと** (abstract/general):\n• 泳ぐ**こと**が好きです。= I like swimming.\n• 日本語を話す**こと**は難しい。= Speaking Japanese is difficult.\n\n**の** (specific/observable):\n• 彼が走っている**の**を見た。= I saw him running.\n• 音楽を聞く**の**が好きです。= I like listening to music.\n\nRule of thumb:\n• こと = general concept/idea\n• の = something you can actually see/hear/feel\n\n📝 **Your turn!** Nominalize: "Reading books is fun"\n(本を読む + こと + 楽しい)` },
+      ],
+    };
+
+    const PRACTICE = {
+      N5:`📝 **N5 Practice Exercises**\n\n**Ex 1.** Translate to Japanese:\n"I am a student."\n(私=watashi, は=wa, 学生=gakusei, です=desu)\n\n**Ex 2.** Fill in the blank:\nこれ ___ ほんです。(This is a book.) → Hint: topic particle\n\n**Ex 3.** What particle marks the OBJECT of a sentence?\nExample: I eat rice → ごはん ___ たべます\n\n**Ex 4.** Translate: "Good evening" in Japanese\n\n**Ex 5.** Say "I read a book" using を\n(本=ほん, 読む=よみます)\n\n🌸 Type your answers below!`,
+      N4:`📝 **N4 Practice Exercises**\n\n**Ex 1.** Convert to て-form:\n• 飲む (nomu = to drink) → ?\n• 食べる (taberu = to eat) → ?\n\n**Ex 2.** Fill in:\n彼は今、ごはんを食べ___。(He is eating now.) → ている\n\n**Ex 3.** Say "Please come here" using てください\n(ここ = here, 来る/くる = to come)\n\n**Ex 4.** Express: "I want to learn Japanese"\n(日本語を勉強する + たい)\n\n**Ex 5.** Compare: "Ramen is more delicious than soba"\n(ラーメン, そば, おいしい, より)\n\n✨ Type your answers!`,
+      N3:`📝 **N3 Practice Exercises**\n\n**Ex 1.** Form a relative clause:\n"The person who came yesterday"\n(来た=kita, 人=hito, 昨日=kinou)\n\n**Ex 2.** Change to passive form:\n先生が学生をほめる → (student is praised by teacher)\n\n**Ex 3.** Use のに:\n"Even though I studied, I failed"\n(勉強した, 試験に落ちた)\n\n**Ex 4.** Translate:\n"The book I read last week was interesting"\n(先週=last week, 読んだ=read, 本=book, 面白かった=was interesting)\n\n🔥 Try your best!`,
+      N2:`📝 **N2 Practice Exercises**\n\n**Ex 1.** Change to humble form:\n• 食べます → ___\n• 言います → ___\n• します → ___\n\n**Ex 2.** Nominalize:\n"Reading books is my hobby"\n(本を読む + こと + 趣味)\n\n**Ex 3.** Business email phrase:\nHow do you say "I humbly request your kind guidance"?\n(よろしくお願いいたします)\n\n**Ex 4.** Respectful form:\n"Please eat" (to a superior)\n(食べる → 召し上がる)\n\n⭐ Ganbare! You're almost N2 level!`,
+    };
+
+    const TESTS = {
+      N5:`📋 **N5 Mini Test — 5 Questions**\n\n**Q1.** What does は (wa) mark in a sentence?\nA) The object  B) The topic  C) The location\n\n**Q2.** "Thank you" formally in Japanese:\nA) すみません  B) おはよう  C) ありがとうございます\n\n**Q3.** Fill: わたし ___ がくせいです\nA) を  B) で  C) は\n\n**Q4.** 8 in Japanese:\nA) ろく  B) はち  C) きゅう\n\n**Q5.** "I eat rice" in Japanese:\nA) ごはんをたべます  B) ごはんがみます  C) ごはんでいます\n\n🌸 **Answers: 1-B, 2-C, 3-C, 4-B, 5-A**\nType your guesses first, then check! 😊`,
+      N4:`📋 **N4 Mini Test — 5 Questions**\n\n**Q1.** て-form of 書く (kaku = to write)?\nA) かくて  B) かいて  C) かって\n\n**Q2.** ている expresses:\nA) Past completed  B) Ongoing action  C) Future intention\n\n**Q3.** "Please eat this" =\nA) これを食べたい  B) これを食べてください  C) これを食べている\n\n**Q4.** "I want to go to Japan" =\nA) 日本に行きたいです  B) 日本に行っています  C) 日本に行きます\n\n**Q5.** A は B より ___ = "A is more ___ than B" — what goes in blank?\nA) The subject  B) The adjective  C) より already makes the comparison\n\n✨ **Answers: 1-B, 2-B, 3-B, 4-A, 5-B**`,
+      N3:`📋 **N3 Mini Test — 5 Questions**\n\n**Q1.** In Japanese, relative clauses come:\nA) After the noun  B) Before the noun  C) At end of sentence\n\n**Q2.** Passive of 食べる (taberu)?\nA) 食べられる  B) 食べている  C) 食べさせる\n\n**Q3.** のに (noni) expresses:\nA) Because  B) So that  C) Even though\n\n**Q4.** "The book I bought" in Japanese:\nA) 本を買った  B) 買った本  C) 本が買った\n\n**Q5.** Passive of 書く (kaku = to write):\nA) 書いた  B) 書かれる  C) 書かせる\n\n🔥 **Answers: 1-B, 2-A, 3-C, 4-B, 5-B**`,
+      N2:`📋 **N2 Mini Test — 5 Questions**\n\n**Q1.** Humble form of 言う (iu = to say)?\nA) おっしゃる  B) 申す  C) いう\n\n**Q2.** こと is used for:\nA) Observable actions  B) General/abstract concepts  C) Commands\n\n**Q3.** Respectful form of 食べる:\nA) 食べられる  B) いただく  C) 召し上がる\n\n**Q4.** ことになっている means:\nA) I decided to  B) It has been decided that  C) I want to\n\n**Q5.** Humble form of します:\nA) なさいます  B) いたします  C) されます\n\n⭐ **Answers: 1-B, 2-B, 3-C, 4-B, 5-B**`,
+    };
+
+    const LEVEL_COLOR = { N5:"#6C63FF", N4:"#F59E0B", N3:"#10B981", N2:"#EF4444" };
+    const LEVEL_TOTAL = { N5:10, N4:6, N3:3, N2:2 };
+
+    const BTNS = [
+      { label:"▶ Start Lesson", fn: 'handleStart',    g:"linear-gradient(135deg,#6C63FF,#a78bfa)" },
+      { label:"⏭ Next Lesson",  fn: 'handleNext',     g:"linear-gradient(135deg,#F59E0B,#fbbf24)" },
+      { label:"🔁 Repeat",      fn: 'handleRepeat',   g:"linear-gradient(135deg,#10B981,#34d399)" },
+      { label:"✏️ Practice",    fn: 'handlePractice', g:"linear-gradient(135deg,#0ea5e9,#38bdf8)" },
+      { label:"📝 Test",        fn: 'handleTest',     g:"linear-gradient(135deg,#EF4444,#f87171)" },
+      { label:"💬 Ask Doubt",   fn: 'handleDoubt',    g:"linear-gradient(135deg,#8b5cf6,#c084fc)" },
+      { label:"📊 Progress",    fn: 'handleProgressTab', g:"linear-gradient(135deg,#f472b6,#fb7185)" },
+    ];
+
+    // ── STATE VARIABLES ──────────────────────────────────────────────────
+    let activeLevel = "N5";
+    let lessonNum = { N5: 0, N4: 0, N3: 0, N2: 0 };
+    let progress = { N5: 0, N4: 0, N3: 0, N2: 0 };
+    let loading = false;
+    let mode = "lesson";
+
+    // ── DOM ELEMENTS ─────────────────────────────────────────────────────
+    const elTabStudy = document.getElementById('tab-study');
+    const elTabProgress = document.getElementById('tab-progress');
+    const elViewStudy = document.getElementById('view-study');
+    const elViewProgress = document.getElementById('view-progress');
+    const elLevelTabs = document.getElementById('level-tabs');
+    const elChatContainer = document.getElementById('chat-container');
+    const elActionButtons = document.getElementById('action-buttons');
+    const elChatInput = document.getElementById('chat-input');
+    const elSendBtn = document.getElementById('send-btn');
+    const elProgressGrid = document.getElementById('progress-grid');
+    const elProgressTotal = document.getElementById('progress-total');
+
+    // ── INITIALIZATION ───────────────────────────────────────────────────
+    function init() {
+      // Add initial greeting
+      addMsg("bot", "🌸 **Konnichiwa! I am Hana-sensei!** 🎌\n\nWelcome to your Japanese learning journey — JLPT N5 → N2!\n\n👇 Click **▶ Start Lesson** to begin right now!\n\nAll lessons work INSTANTLY — no waiting! 頑張ろう！");
+      
+      renderLevelTabs();
+      renderActionButtons();
+      renderProgress();
+
+      // Events
+      elTabStudy.addEventListener('click', () => switchTab('study'));
+      elTabProgress.addEventListener('click', () => { switchTab('progress'); renderProgress(); });
+      
+      elSendBtn.addEventListener('click', handleSend);
+      elChatInput.addEventListener('keydown', (e) => {
+        if(e.key === "Enter") handleSend();
+      });
+    }
+
+    // ── CORE FUNCTIONS ───────────────────────────────────────────────────
+    function parseText(text) {
+      // split by newlines, replace **bold**
+      return text.split('\n').map(line => {
+        const formatted = line.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+        return `<p>${formatted}</p>`;
+      }).join('');
+    }
+
+    function addMsg(role, text) {
+      const wrapper = document.createElement('div');
+      wrapper.className = `msg-wrapper ${role}`;
+      
+      let html = '';
+      if(role === 'bot') {
+        html += `<div class="bot-avatar">🌸</div>`;
+      }
+      html += `<div class="msg-bubble">${parseText(text)}</div>`;
+      
+      wrapper.innerHTML = html;
+      
+      // Remove loading indicator if it exists
+      const loader = document.getElementById('loading-indicator');
+      if(loader) loader.remove();
+      
+      elChatContainer.appendChild(wrapper);
+      elChatContainer.scrollTo({ top: elChatContainer.scrollHeight, behavior: 'smooth' });
+    }
+
+    function showLoading() {
+      loading = true;
+      updateUIState();
+      
+      const loader = document.createElement('div');
+      loader.id = 'loading-indicator';
+      loader.className = 'loading-wrapper';
+      loader.innerHTML = `
+        <div class="bot-avatar">🌸</div>
+        <div class="loading-bubble">
+          <div class="dot"></div>
+          <div class="dot"></div>
+          <div class="dot"></div>
+          <span class="loading-text">responding...</span>
+        </div>
+      `;
+      elChatContainer.appendChild(loader);
+      elChatContainer.scrollTo({ top: elChatContainer.scrollHeight, behavior: 'smooth' });
+    }
+
+    function hideLoading() {
+      loading = false;
+      const loader = document.getElementById('loading-indicator');
+      if(loader) loader.remove();
+      updateUIState();
+    }
+
+    function updateUIState() {
+      elChatInput.disabled = loading;
+      elSendBtn.disabled = loading || elChatInput.value.trim() === '';
+      const actionBtns = elActionButtons.querySelectorAll('.action-btn');
+      actionBtns.forEach(btn => btn.disabled = loading);
+    }
+
+    function getResponse(userText, fallbackText) {
+      addMsg("user", userText);
+      showLoading();
+      
+      setTimeout(() => {
+        addMsg("bot", fallbackText);
+        hideLoading();
+      }, 300);
+    }
+
+    // ── ACTION HANDLERS ──────────────────────────────────────────────────
+    const actions = {
+      handleStart: () => {
+        mode = "lesson";
+        lessonNum[activeLevel] = 0;
+        const lesson = LESSONS[activeLevel][0] || LESSONS.N5[0];
+        bumpProgress(activeLevel, 0);
+        getResponse(`Start Lesson 1 for JLPT ${activeLevel} — ${lesson.title}`, lesson.content);
+      },
+      handleNext: () => {
+        mode = "lesson";
+        const cur = lessonNum[activeLevel];
+        const arr = LESSONS[activeLevel];
+        const next = Math.min(cur + 1, arr.length - 1);
+        lessonNum[activeLevel] = next;
+        const lesson = arr[next];
+        bumpProgress(activeLevel, next);
+        getResponse(`Next Lesson ${next+1} for JLPT ${activeLevel} — ${lesson.title}`, lesson.content);
+      },
+      handleRepeat: () => {
+        const idx = lessonNum[activeLevel];
+        const lesson = LESSONS[activeLevel][idx];
+        getResponse(`Repeat Lesson ${idx+1} for JLPT ${activeLevel}`, lesson.content);
+      },
+      handlePractice: () => {
+        mode = "practice";
+        getResponse(`Practice exercises for JLPT ${activeLevel}`, PRACTICE[activeLevel]);
+      },
+      handleTest: () => {
+        mode = "test";
+        getResponse(`Mini test for JLPT ${activeLevel}`, TESTS[activeLevel]);
+      },
+      handleDoubt: () => {
+        mode = "doubt";
+        addMsg("bot", "💬 **Ask me anything about Japanese!**\n\nType your question below — grammar, vocabulary, pronunciation, writing — anything!\n\nI will answer right away! 🙋‍♀️");
+      },
+      handleProgressTab: () => {
+        switchTab('progress');
+        renderProgress();
+      }
+    };
+
+    function handleSend() {
+      const q = elChatInput.value.trim();
+      if (!q || loading) return;
+      
+      elChatInput.value = '';
+      updateUIState();
+      
+      const idx = lessonNum[activeLevel];
+      const lesson = LESSONS[activeLevel][idx];
+      
+      let fallback = '';
+      if (mode === "doubt") {
+        fallback = `📝 Great question about Japanese!\n\nFor "${q}" — here's a tip:\n\nJapanese sentences follow Subject → Object → Verb order.\nExample: 私は寿司を食べます (I eat sushi)\n\nKeep asking questions — that's how you improve! 🌸`;
+      } else {
+        fallback = `🌸 Nice try!\n\nFor this exercise, the key point from Lesson ${idx+1} is:\n${lesson.content.split("\n")[0]}\n\nKeep practicing — you're doing great! ✨`;
+      }
+      
+      getResponse(q, fallback);
+    }
+
+    function bumpProgress(lv, idx) {
+      const pct = Math.round(((idx + 1) / LEVEL_TOTAL[lv]) * 100);
+      progress[lv] = Math.min(pct, 100);
+      renderLevelTabs(); // refresh percentages
+    }
+
+    // ── RENDERERS ────────────────────────────────────────────────────────
+    function switchTab(target) {
+      if(target === 'study') {
+        elTabStudy.classList.add('active');
+        elTabProgress.classList.remove('active');
+        elViewStudy.style.display = 'flex';
+        elViewProgress.style.display = 'none';
+        elChatContainer.scrollTo({ top: elChatContainer.scrollHeight });
+      } else {
+        elTabProgress.classList.add('active');
+        elTabStudy.classList.remove('active');
+        elViewProgress.style.display = 'block';
+        elViewStudy.style.display = 'none';
+      }
+    }
+
+    function renderLevelTabs() {
+      elLevelTabs.innerHTML = '';
+      ["N5","N4","N3","N2"].forEach(lv => {
+        const btn = document.createElement('button');
+        const isActive = activeLevel === lv;
+        const color = LEVEL_COLOR[lv];
+        
+        btn.className = 'level-btn';
+        btn.innerHTML = `JLPT ${lv} <span>${progress[lv]}%</span>`;
+        
+        btn.style.borderColor = isActive ? color : 'rgba(255,255,255,0.12)';
+        btn.style.backgroundColor = isActive ? `${color}25` : 'transparent';
+        btn.style.color = isActive ? color : 'var(--text-muted)';
+        
+        btn.onclick = () => {
+          activeLevel = lv;
+          renderLevelTabs();
+        };
+        
+        elLevelTabs.appendChild(btn);
+      });
+    }
+
+    function renderActionButtons() {
+      elActionButtons.innerHTML = '';
+      BTNS.forEach(({ label, fn, g }) => {
+        const btn = document.createElement('button');
+        btn.className = 'action-btn';
+        btn.textContent = label;
+        btn.style.background = g;
+        btn.onclick = actions[fn];
+        elActionButtons.appendChild(btn);
+      });
+    }
+
+    function renderProgress() {
+      elProgressGrid.innerHTML = '';
+      ["N5","N4","N3","N2"].forEach(lv => {
+        const card = document.createElement('div');
+        card.className = 'progress-card';
+        card.style.borderColor = `${LEVEL_COLOR[lv]}40`;
+        
+        const isDone = progress[lv] === 100;
+        
+        card.innerHTML = `
+          <div class="progress-header">
+            <span class="progress-level" style="color:${LEVEL_COLOR[lv]}">JLPT ${lv}</span>
+            <span class="progress-lesson">Lesson ${lessonNum[lv]+1}/${LEVEL_TOTAL[lv]}</span>
+          </div>
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" style="background: linear-gradient(90deg, ${LEVEL_COLOR[lv]}, ${LEVEL_COLOR[lv]}99); width: ${progress[lv]}%"></div>
+          </div>
+          <div class="progress-footer">
+            <span style="color:${LEVEL_COLOR[lv]}; font-weight:700;">${progress[lv]}% done</span>
+            ${isDone ? `<span style="color:#fbbf24">🏆 Complete!</span>` : ''}
+          </div>
+        `;
+        elProgressGrid.appendChild(card);
+      });
+
+      const totalPct = Math.round(Object.values(progress).reduce((a, b) => a + b, 0) / 4);
+      const isStarted = totalPct > 0;
+      
+      elProgressTotal.innerHTML = `
+        <div style="font-size:28px; margin-bottom:6px;">${isStarted ? "🔥" : "🌱"}</div>
+        <div style="font-weight:700; font-size:14px; margin-bottom:4px;">Total Progress: ${totalPct}% average</div>
+        <div style="font-size:11px; color:var(--text-muted)">頑張って！Keep going — you're doing great! 🌸</div>
+      `;
+    }
+
+    // Bind input behavior
+    elChatInput.addEventListener('input', updateUIState);
+
+    // Boot the app
+    init();
+
+  </script>
+</body>
+</html>
